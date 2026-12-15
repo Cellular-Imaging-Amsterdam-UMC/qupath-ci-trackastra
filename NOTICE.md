@@ -1,0 +1,1 @@
+Includes models.py and streaming.py from Cellular Imaging Amsterdam UMC CITrackastra d79c1aed09624ff499874707d596477d658da948 (BSD-3-Clause). See LICENSE and third_party. Trackastra is installed separately. No pretrained weights are included.
