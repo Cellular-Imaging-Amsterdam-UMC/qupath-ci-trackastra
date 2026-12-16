@@ -30,9 +30,10 @@ public final class CITrackastraExtension implements QuPathExtension {
     public void installExtension(QuPathGUI gui){
         var menu=gui.getMenu("Extensions>"+TITLE,true);
         menu.setGraphic(icon(16));
+        menu.getProperties().put("ci.guide",GUIDE);
         menu.getItems().setAll(action("Track detections…",()->start(gui,false)),
                 action("Validate model and Python environment…",()->start(gui,true)),
-                action("Example Groovy script…",()->{
+                action("Open example Groovy script",()->{
                     var editor=new TextArea("""
                             import qupath.ext.citrack.WorkflowTracking
                             import com.google.gson.JsonParser
@@ -43,7 +44,7 @@ public final class CITrackastraExtension implements QuPathExtension {
                     editor.setEditable(false);
                     var d=CiUi.dialog();d.initOwner(gui.getStage());header(d,TITLE+" · Groovy");
                     d.getDialogPane().setContent(editor);d.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);d.show();
-                }),action("Documentation…",()->QuPathGUI.openInBrowser(GUIDE)));
+                }),action("Open documentation",()->QuPathGUI.openInBrowser(GUIDE)));
     }
     private static MenuItem action(String title,Runnable run){
         var item=CiUi.item(title);item.setOnAction(e->run.run());return item;

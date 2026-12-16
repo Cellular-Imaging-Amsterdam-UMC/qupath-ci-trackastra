@@ -17,3 +17,5 @@ The results folder contains counts.csv, tracks.csv and optionally tracks.gif and
 ## Build and verification
 
 Use JDK 25 and gradlew jar -PqupathAppDir=PATH_TO_QUPATH_APP. The offline test in tools/smoke.py requires a prepared model folder. See NOTICE.md and LICENSE.
+
+CI Workflow validates tracking settings before starting the first processing step. Use Open example Groovy script and Open documentation from the extension menu. Validation of the runtime and checkpoints remains a separate command.

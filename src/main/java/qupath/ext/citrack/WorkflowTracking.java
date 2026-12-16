@@ -25,14 +25,19 @@ public final class WorkflowTracking {
     public static JsonObject configure(QuPathGUI gui, Window owner, ImageData<BufferedImage> sample, JsonObject settings) {
         return CITrackastraExtension.configure(owner,sample,settings);
     }
-    static void validate(JsonObject cfg) {
-        if (!cfg.keySet().containsAll(Set.of("model","mode","device","movie","channel")))
-            throw new IllegalArgumentException("Open CI Trackastra settings and choose a model, channel, device and linking mode.");
-        if(!Set.of("general_2d","ctc").contains(cfg.get("model").getAsString())
-            || !Set.of("greedy","greedy_nodiv").contains(cfg.get("mode").getAsString())
-            || !Set.of("auto","cpu","cuda").contains(cfg.get("device").getAsString())
-            || cfg.get("channel").getAsInt()<1)
-            throw new IllegalArgumentException("Invalid tracking parameters.");
+    public static void validateRunSettings(JsonObject cfg) {
+        try {
+            var channel = cfg.getAsJsonPrimitive("channel");
+            if (channel != null && channel.isNumber() && channel.getAsDouble() >= 1
+                    && channel.getAsDouble() <= 1024 && channel.getAsDouble() == channel.getAsInt()
+                    && cfg.getAsJsonPrimitive("movie").isBoolean()
+                    && Set.of("general_2d","ctc").contains(cfg.get("model").getAsString())
+                    && Set.of("greedy","greedy_nodiv").contains(cfg.get("mode").getAsString())
+                    && Set.of("auto","cpu","cuda").contains(cfg.get("device").getAsString())) return;
+        } catch (RuntimeException invalid) {
+            throw new IllegalArgumentException("Open CI Trackastra settings and check model, channel, device, division and movie options.", invalid);
+        }
+        throw new IllegalArgumentException("Check CI Trackastra settings. Channels start at 1.");
     }
     private static void check(BooleanSupplier cancel) {
         if(cancel.getAsBoolean() || Thread.currentThread().isInterrupted())throw new CancellationException();
@@ -53,7 +58,7 @@ public final class WorkflowTracking {
     public static List<ProjectImageEntry<BufferedImage>> run(QuPathGUI gui, Project<BufferedImage> project,
             List<ProjectImageEntry<BufferedImage>> entries,JsonObject settings,Path directory,
             BooleanSupplier cancel,BiConsumer<Double,String> progress)throws Exception {
-        validate(settings);
+        validateRunSettings(settings);
         if(entries.isEmpty() || entries.size() > (settings.get("movie").getAsBoolean()?16:32))
             throw new IllegalArgumentException("Select 1–16 movies per run, or up to 32 without overlays.");
         var work=Files.createTempDirectory(directory,"track-");
