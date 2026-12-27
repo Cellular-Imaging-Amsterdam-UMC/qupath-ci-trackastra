@@ -44,6 +44,42 @@ def movie(images,points,dest):
     it=frames()
     next(it).save(dest,save_all=True,append_images=it,duration=max(90,min(400,13000//nt)),loop=0,optimize=False)
 
+def quality(sub, values, counts, parent, nt, pixel):
+    # All exported frames use the one-based numbering of tracks.csv.
+    per_frame = np.array([row[8] for row in values if math.isfinite(row[8])])
+    median = float(np.median(per_frame)) if len(per_frame) else 0
+    mad = float(np.median(np.abs(per_frame - median))) if len(per_frame) else 0
+    threshold = max(2 * pixel, 3 * median, median + 5 * 1.4826 * mad)
+    last = {}
+    divisions = set(parent.values())
+    events = []
+    def flag(row, event):
+        events.append([row[1], row[3], event, row[5], row[6],
+                       row[8] if math.isfinite(row[8]) else '', threshold])
+    for row in values:
+        tid = row[1]
+        previous = last.get(tid)
+        if previous is not None and row[3] > previous[3] + 1:
+            flag(row, 'Gap')
+        if row[8] > threshold:
+            flag(row, 'Large jump')
+        last[tid] = row
+    for tid, row in last.items():
+        if counts[tid] <= 3:
+            flag(row, 'Short track')
+        if row[3] < nt and tid not in divisions:
+            flag(row, 'Early end')
+    with (sub / 'track-quality.csv').open('w', newline='') as f:
+        writer = csv.writer(f)
+        writer.writerow(['Track ID','Frame','Review','X um','Y um','Speed um per frame','Jump threshold um per frame'])
+        writer.writerows(sorted(events, key=lambda x: (x[1], x[0])))
+    totals = Counter(row[2] for row in events)
+    summary = dict(tracks=len(counts), short=totals['Short track'], early=totals['Early end'],
+                   gaps=totals['Gap'], jumps=totals['Large jump'], threshold=threshold)
+    (sub / 'track-quality.json').write_text(json.dumps(summary), encoding='utf-8')
+    return f"{summary['short']} short (≤3 frames), {summary['early']} early ends excluding divisions, {summary['gaps']} gaps, {summary['jumps']} jumps above {threshold:.3g} µm/frame. Review flags can also reflect real motion or exits."
+
+
 def process(job,idx,net):
     nt,h,w=job['shape']
     sub=folder/str(idx)
@@ -100,8 +136,9 @@ def process(job,idx,net):
     with (sub/'counts.csv').open('w',newline='') as f:
         writer=csv.writer(f);writer.writerow(['Frame','Time s','Objects'])
         for t in range(nt):writer.writerow([t+1,frames[t]-frames[0] if calibrated else '',len(points[t])])
+    qc = quality(sub, values, counts, parent, nt, max(job['sx'], job['sy']))
     if settings['movie']:movie(images,points,sub/'tracks.gif')
-    return f"{job['name']} · {len(rows)} detections, {len(parent)} tracks including {sum(n==1 for n in counts.values())} singletons"
+    return f"{job['name']} · {len(rows)} detections, {len(parent)} tracks including {sum(n==1 for n in counts.values())} singletons · {qc}"
 
 if __name__=='__main__':
     started=datetime.datetime.now(datetime.timezone.utc).isoformat()
@@ -111,7 +148,7 @@ if __name__=='__main__':
     with zipfile.ZipFile(folder/'analysis.zip','x',compression=zipfile.ZIP_DEFLATED) as z:
         for i,job in enumerate(settings['jobs']):
             summary.append(process(job,i,net))
-            for file,kind,title in [('counts.csv','table','Frame counts'),('tracks.csv','table','Tracks'),('tracks.png','image','Track overlay'),('tracks.gif','movie','Tracks')]:
+            for file,kind,title in [('counts.csv','table','Frame counts'),('tracks.csv','table','Tracks'),('track-quality.csv','table','Track quality'),('tracks.png','image','Track overlay'),('tracks.gif','movie','Tracks')]:
                 src=folder/str(i)/file
                 if not src.is_file():continue
                 target=f'results/{i}/{file}'

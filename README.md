@@ -19,3 +19,7 @@ The results folder contains counts.csv, tracks.csv and optionally tracks.gif and
 Use JDK 25 and gradlew jar -PqupathAppDir=PATH_TO_QUPATH_APP. The offline test in tools/smoke.py requires a prepared model folder. See NOTICE.md and LICENSE.
 
 CI Workflow validates tracking settings before starting the first processing step. Use Open example Groovy script and Open documentation from the extension menu. Validation of the runtime and checkpoints remains a separate command.
+
+## Workflow review in 0.1.2
+
+Review the Track quality table in Results. Each flag includes a track ID, one-based frame number, location and jump threshold. Short means at most three observations. Early ends exclude division parents and tracks still present in the last frame. Gaps skip at least one frame. A jump exceeds the largest of two pixels on the coarser axis, three times the median step per frame and the median plus five scaled median absolute deviations (1.4826 × MAD). The threshold uses finite steps in that movie in µm per frame. A flag can also reflect an exit or real motion. It never changes links or measurements. CI Workflow 0.1.45 shows totals in Inspect.
